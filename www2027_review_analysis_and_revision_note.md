@@ -22,14 +22,14 @@
 2. **动机与评测割裂（最致命，A1mh + vrRM 共振）**：Intro 讲“稀疏偏序（用户只指定部分先后，其余灵活）”，实验却把真实测试轨迹中**所有**严格偏序对全部抽出作为输入（近乎全序、天然可行、且泄露了真实测试轨迹的类别顺序先验），既没测稀疏/反事实/不可行约束，又造成“加约束反而让群体 JSD 变好”的逻辑悖论。
 3. **“直接优化评测指标”与对比不公平（A1mh W3/W4）**：PCDG 在采样与精炼阶段引入了训练集参考分布（`H_train`、高频 POI 池、`top-1000`、`DailyLoc`），且优化目标里的 4 个分布项与 6 个评测 JSD 指标几乎一一对应；而所有 baseline 都未用这些额外信息。
 4. **模型机制与效率短板（A1mh Q1/Q2/Q3 + ZwKo W2）**：时间分支完全冻结可能导致时段-类别错配；定长序列硬塞存在性能量可能挤掉自然重复访问；5,000 次 SGD 更新的描述有歧义，且缺少完整栈相对 JointGen 的端到端耗时测量；整体架构容易被看作“现有模块拼装”。
-5. **实验完整度与可视化不足（ZwKo W3 + BwqU W1–W4）**：缺下游效用闭环（如 TSTR 推荐、隐私-效用评估）、缺第 3 个城市（本地已有 `data/Tokyo/Tokyo.pkl`）、缺真实样本 Case Study 与匿名代码仓。
+5. **实验完整度与可视化不足（ZwKo W3 + BwqU W1–W4）**：缺下游效用闭环（如 TSTR 推荐、区域负载仿真）、缺第 3 个城市（本地已有 `data/Tokyo/Tokyo.pkl`）、缺真实样本 Case Study 与匿名代码仓。
 
 ### 0.3 下午建议与导师优先拍板的 4 个问题
 
 > [!IMPORTANT]
 > 1. **下一站目标 Venue 定位**：转投 **Research Track**（如 KDD Research / SIGSPATIAL / CIKM / AAAI / VLDB / TKDE）还是继续冲 Industry Track？建议优先转 **Research Track**，彻底消除 ZwKo W1 的 Track 错配。
-> 2. **评测协议重构（核心）**：是否将评测拆为两条清晰轨道——**(a) 稀疏/真实子集偏序**（如抽 $k \in \{1, 2, 3\}$ 条边，真正体现 partial order）与 **(b) 反事实/罕见/冲突偏序压力测试**？
-> 3. **是否去掉/替换“直接拟合 JSD 评测指标”的后处理项**：为了彻底回应 A1mh W3/W4，是改为**不依赖评测指标的几何/转移先验**（如基于单步物理可达速度/局部转移概率的推理约束），还是把“训练集参考分布对齐”改为**所有 baseline 共享的后处理对比 + 引入非优化目标的新指标（如速度合理性、下游推荐效用 TSTR、隐私指标）**？
+> 2. **评测协议重构（核心）**：是否将评测拆为两条清晰轨道——**(a) 稀疏/真实子集偏序**（如抽 $k \in \{1, 2, 3\}$ 条边，真正体现 partial order）与 **(b) 反事实/不可行偏序压力测试**？
+> 3. **是否去掉/替换“直接拟合 JSD 评测指标”的后处理项**：为了彻底回应 A1mh W3/W4，是改为**不依赖训练集和评测指标的“单轨迹物理先验 + 同类别 Viterbi 精确精炼”**，还是把“训练集参考分布对齐”改为**所有 baseline 共享的后处理对比 + 引入非优化目标的新指标（如速度合理性、下游推荐效用 TSTR）**？
 > 4. **是否补齐时间-类别耦合与 Tokyo 实验**：本地已有 [Tokyo.pkl](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/data/Tokyo/Tokyo.pkl)，且时间-类别耦合可以在不重训骨干的情况下通过**时段-类别相容性能量**或**时间重排/筛选**实现。
 
 ---
@@ -57,10 +57,10 @@
   
   > "The constraints are all derived from real-world sequences; they are inherently feasible and consistent with actual behavior. The paper does not test counterfactual, rare, or infeasible user requests, which is precisely its core innovation."
 - **这部分我的实际做法**：
-  - 仅在两个 OOD 划分的真实测试轨迹上提取 $\mathbf{M}$（NY 通过反转类别偏好划分序列级 OOD，IST 使用历史 OOD 划分。每条约束矩阵本身都来自真实发生过的轨迹，因此天然可行且符合现实规律。
-  - 没有测试**反事实（counterfactual）**、以及**不可行（infeasible，如含环 $A\prec B \prec A$ 或必填类别数超过序列长度 $n$）**的用户请求，但**低频罕见（rare）**由于测试集中使用的都是训练集没有使用的偏序对，所以满足。
+  - 仅在两个 OOD 划分的真实测试轨迹上提取 $\mathbf{M}$（NY 通过反转类别偏好划分序列级 OOD，IST 使用历史 OOD 划分）。每条约束矩阵本身都来自真实发生过的轨迹，因此天然可行且符合现实规律。
+  - 没有测试**反事实（counterfactual）**以及**不可行（infeasible，如含环 $A\prec B \prec A$ 或必填类别数超过序列长度 $n$）**的用户请求；而对于**低频罕见（rare）**，NY/IST 的 OOD 划分虽已包含部分低频/反转偏好偏序，但未严格保证所有偏序对在训练集中零出现，也未按频次分层评测。
 - **可行的修改方案**：
-  1. **新增 3 类压力测试基准（Controlled Stress Tests）**：
+  1. **新增 2 类压力测试基准（Controlled Stress Tests）**（若需彻底覆盖 rare，可再补充训练共现频次底部 10% 的罕见对分层评测）：
      - **反事实约束（Counterfactual）**：统计训练集中强单向偏好对（如 $P(A\prec B) > 0.8$，例如“早通勤 → 晚餐饮”或“观光 → 购物”），在测试时强制反转要求 $B\prec A$，对比 PCDG 与重训模型 `PO-CFG`（由于训练分布几乎没见过 $B\prec A$，`PO-CFG` 会严重失效，这正是 training-free 方法的核心优势！）。
      - **不可行/过约束检测（Infeasible）**：
        - 在进入扩散采样前增加**轻量级前置可行性校验模块**（拓扑排序检测环路 + 计算必填唯一类别数 $|\mathrm{dom}(\mathbf{M})|$ 是否超过时间分支生成的序列长度 $n$）；
@@ -74,9 +74,9 @@
   > "PCDG uses the reference distribution of the training set and popular POIs during sampling, while none of the other baselines utilize this additional information."
 - **这部分我的实际做法**：
   - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L134-L173) 和 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L208-L237) 中，PCDG 在推理阶段使用了三处训练集统计信息：
-    1. 投影阶段的距离直方图 $H_{\mathrm{train}}$（Eq. 6）来优化Distance与Radius；
-    2. 分布校正阶段的训练集 `top-1000` POI 频次与 `DailyLoc` 分布（Eq. 7）来优化Dailyloc与G-Rank；
-    3. 精炼候选池中显式塞入了 8 个训练集最高频同类别 POI（Stage e）来优化G-Rank。
+    1. 投影阶段的距离直方图 $H_{\mathrm{train}}$（Eq. 6）与末端几何精炼的距离/半径直方图（Eq. 9），用于优化 `Distance` 与 `Radius`；
+    2. 分布校正阶段的训练集 `top-1000` POI 频次与 `DailyLoc` 分布（Eq. 7），用于优化 `DailyLoc` 与 `G-RANK`；
+    3. 精炼候选池中显式塞入了 8 个训练集最高频同类别 POI（Stage e），用于优化 `G-RANK`。
   - 而对比基线 `JointGen`、`PostSwap`、`EnergyGuide`、`PO-CFG` 均未使用任何训练集统计参考或高频 POI 候选池。
 - **可行的修改方案**：
   1. **控制变量公平对比（Fairness Alignment）**：
@@ -105,6 +105,7 @@
   - 而 PCDG 的目标函数中直接加入了 `Distance KL`（Eq. 6）、`Distance JSD` 和 `Radius JSD`（Eq. 9），以及 `top-1000 JSD`（对应 G-RANK）和 `DailyLoc JSD`（Eq. 7）。6 个评测指标中有 4 个被直接写进了优化目标，确实存在“面向评测指标调优（metric hacking）”的嫌疑。
 - **可行的修改方案**：
   1. **剥离“与评测指标同构”的优化项**：
+     - 采用 A1mh W3 的“去训练集 Viterbi 精确精炼”方案，彻底移除 `Distance KL`、`Distance/Radius JSD` 及 `top-1000 / DailyLoc JSD`；物理超参（$v_{\max}, \gamma_{\mathrm{spd}}, \gamma_{\mathrm{dist}}$）在独立验证集上粗选并附敏感性分析，杜绝变相拟合评测 JSD。
   2. **引入完全未进入优化目标的独立评测指标（Orthogonal Metrics）**：
      - **微观物理合理性**：相邻签到速度合理率（plausible travel speed rate，如 $<80\text{ km/h}$）、回访率（revisit ratio）、轨迹自交/折返率；
      - **下游任务效用（TSTR）**：用合成轨迹训练下一个 POI 推荐模型（如 DeepMove / STAN / GETNext），在真实测试集上测 Acc@1 / Acc@5 / MRR；
@@ -210,7 +211,7 @@
      
      - **不再宣称“偏序约束本身能提升无条件群体分布保真度”**，而是将核心主张修正为：**“强偏序控制通常会破坏空间现实性（如 `PostSwap` / `PCDG-PD` 导致跨区跳变、Distance/Radius 恶化），而 PCDG 通过语义-空间解耦与单轨迹物理 Viterbi 精炼，在满足约束的同时最大程度维持/恢复空间保真度（Pareto 占优 / 最小保真损失）”**。
      
-     **按两类评测场景分别对齐因果逻辑**（与 A1mh W1/W2、vrRM W1 联动）：    
+  2. **按两类评测场景分别对齐因果逻辑**（与 A1mh W1/W2、vrRM W1 联动）：
      
      - **场景 A（OOD 目标域稀疏偏序仿真）**：明确说明此时约束代表目标场景的真实宏观行为规则（如节假日/商圈人流规律），其提供的是**条件纠偏信息**；并在消融中把“条件信息带来的类别对齐”与“Viterbi 物理精炼带来的空间恢复”分开汇报，避免因果混淆。
      - **场景 B（反事实/人工新规则仿真）**：明确指出此时群体类别/转移分布**理应**随用户规则偏离历史测试集，不再强求全局类别 JSD 变低，而是改评**局部时空物理合理性**（如相邻速度合理率、局部步距紧凑度），证明在全新规则下生成的轨迹依然符合真实人类移动规律。
