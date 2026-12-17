@@ -235,17 +235,25 @@
 ### ZwKo - Weakness 2 `[P1]`
 
 - **评语原文**：
+  
   > "Incremental/Combinatorial Innovation: The overall approach involves reusing the Augmented Lagrangian projection concept on top of an existing frozen discrete diffusion backbone, adding a new energy function adapted for trajectory scenarios, and then layering on decoding and post-spatial refinement modules. This leans toward the combinatorial adaptation of existing technologies, with limited fundamental algorithmic innovation."
 - **这部分我的实际做法**：
+  
   - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex) 中，PCDG 确实按“冻结骨干 → CDD 式 ALM 投影 → 类别一致解码 → 末端几何精炼 → 分布校正”线性堆叠呈现；尤其是 Stage (d)→(e) 同时叠加了训练集高频 POI 池和多项 JSD 补丁，工程拼凑感较重。
 - **可行的修改方案**：
   1. **用“去训练集 Viterbi 精确精炼”替换原 Stage (d)/(e) 补丁（实质算法升级，与 A1mh W3/W4 联动）**：
-     - 彻底移除训练集 `Distance KL`、`top-1000 / DailyLoc` JSD 和热门 POI 池，将末端优化升级为**同类别候选图上的单轨迹 Chain-MAP 精确求解（Viterbi 动态规划）**，使整个框架收敛为干净、无外挂统计的三步闭环：**偏序投影 → 类别一致解码 → 精确物理 Viterbi 精炼**。
+
+     彻底移除训练集 `Distance KL`、`top-1000 / DailyLoc` JSD 和热门 POI 池，将末端优化升级为**同类别候选图上的单轨迹 Chain-MAP 精确求解（Viterbi 动态规划）**，使整个框架收敛为干净、无外挂统计的三步闭环：**偏序投影 → 类别一致解码 → 精确物理 Viterbi 精炼**。
+
   2. **重构理论叙事：从“模块拼装”升维为“分层因子化约束采样（Hierarchical Factorized Constrained Sampling）”**：
-     - 依托轨迹的天然分层结构 $p(t, k, l) = p(t)\cdot p(k\mid t)\cdot p(l\mid k, t)$，先明确给出单一扩散引导（如直接套用 CDD）在双段离散轨迹上的**三个结构性失效命题**：(i) 无存在性约束导致省略退化；(ii) 类别 token 与 POI 目录类别脱节；(iii) 强改类别序列破坏时空可达性。
-     - 将三个组件统一表述为针对这三个障碍的**语义-空间解耦求解器**，并显式给出两条核心数学性质保证：
-       - **条件精确采样性**：共享同一份 Gumbel 噪声在同类别子集 $S_l$ 上重采样 $\arg\max_{v\in S_l}(\tilde{z}_{lv}+g_{lv})$，严格等价于从截断条件分布 $p(v \mid v \in S_l)$ 精确采样；
-       - **精确最优与约束不变性**：同类别 Viterbi 精炼在 $O(nK^2)$ 内求得单轨迹物理目标的全局最优解，且在数学上**严格保持 5 项偏序约束指标恒等不变（0 误差）**。
+
+     - 依托轨迹的天然分层结构 $p(t, k, l) = p(t)\cdot p(k\mid t)\cdot p(l\mid k, t)$，先明确给出单一扩散引导（如直接套用 CDD）在离散轨迹上的**三个缺陷**：(i) 仅有顺序约束会通过省略类别来“逃避惩罚”，导致缺少必填类别；(ii) 双段独立采样导致类别 token 与 POI 实际目录类别不一致；(iii) 强行改变类别序列会破坏原本的时空可达性（产生跨区折返）。
+     - 将 PCDG 的三个组件统一表述为针对这三个缺陷的**分层解耦求解器**（逐一对应）：
+       - **针对缺陷 (i) → 语义层（$p(k\mid t)$）：顺序+存在性联合 ALM 投影**。通过将跨位置顺序能量 $g^{\mathrm{ord}}$ 与存在性能量 $g^{\mathrm{ex}}$ 耦合进 KL 锚定投影，从目标函数上封死“靠省略必填类别实现零违约”的退化解，确保必填类别既出现又有序；
+       - **针对缺陷 (ii) → 语义-实例接口层（$p(l\mid k)$）：共享 Gumbel 噪声的类别一致解码**。在同类别 POI 子集 $S_l$ 上复用同一份 Gumbel 噪声重采样 $\arg\max_{v\in S_l}(\tilde{z}_{lv}+g_{lv})$，将类别层控制无损传递到实际 POI；满足**条件精确采样性**（严格等价于从截断条件分布 $p(v \mid v \in S_l)$ 精确采样）与**最小扰动耦合性**（原本类别一致的 POI 保持不变）；
+       - **针对缺陷 (iii) → 空间层（$p(l\mid k, t)$）：同类别时空 Viterbi 精确精炼**。在已实现类别不变的前提下，基于冻结模型似然与速度/步距物理先验重选 POI，修复跨区跳变；满足**全局精确最优**（$O(nK^2)$ 内求得单轨迹精确最优解）与**约束不变性**（数学上严格保持 5 项偏序约束指标恒等不变）。
+
+     
 
 ---
 
