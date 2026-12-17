@@ -18,7 +18,7 @@
 
 ### 0.2 五大核心病因
 
-1. **Track 错配**：稿件本质是 Research 风格（公开数据集 + 方法消融），投了 WWW Industry Track，导致 ZwKo 直接按工业落地标准打 3 分。
+1. **Track 错配（表单误选 `Industry Paper: Yes`）**：稿件按 Research 风格撰写（公开数据集 + 方法消融）且选择了 Research 主题，但 OpenReview 表单中误勾了 `Industry Paper: Yes`，导致稿件被标为 Industry Paper 分发，ZwKo 直接按工业落地标准打 3 分。
 2. **动机与评测割裂（A1mh 与 vrRM ）**：Intro 讲“稀疏偏序（用户只指定部分先后，其余灵活）”，实验却把真实测试轨迹中**所有**严格偏序对全部抽出作为输入（近乎全序、天然可行、且泄露了真实测试轨迹的类别顺序先验），既没测稀疏/反事实/不可行约束，又造成“加约束反而让群体 JSD 变好”的逻辑悖论。
 3. **“直接优化评测指标”与对比不公平（A1mh W3/W4）**：PCDG 在采样与精炼阶段引入了训练集参考分布（`H_train`、高频 POI 池、`top-1000`、`DailyLoc`），且优化目标里的 4 个分布项与 6 个评测 JSD 指标几乎一一对应；而所有 baseline 都未用这些额外信息。
 4. **模型机制与效率短板（A1mh Q1/Q2/Q3 + ZwKo W2）**：时间分支完全冻结可能导致时段-类别错配；定长序列硬塞存在性能量可能挤掉自然重复访问；5,000 次 SGD 更新的描述有歧义，且缺少完整栈相对 JointGen 的端到端耗时测量；整体架构容易被看作“现有模块拼装”。
@@ -27,7 +27,7 @@
 ### 0.3 下午建议与导师优先拍板的 4 个问题
 
 > [!IMPORTANT]
-> 1. **下一站目标 Venue 定位**：转投 **Research Track**（如 KDD Research / SIGSPATIAL / CIKM / AAAI / VLDB / TKDE）还是继续冲 Industry Track？建议优先转 **Research Track**，彻底消除 ZwKo W1 的 Track 错配。
+> 1. **下一站目标 Venue 定位**：本次属于表单误选 `Industry Paper: Yes` 导致的误判；下一站明确投纯 **Research Track**（如 KDD Research / SIGSPATIAL / CIKM / AAAI / VLDB / TKDE）且表单务必选 `Industry Paper: No`，彻底消除 ZwKo W1 的错配问题。
 > 2. **评测协议重构（核心）**：是否将评测拆为两条清晰轨道——**(a) 稀疏/真实子集偏序**（如抽 $k \in \{1, 2, 3\}$ 条边，真正体现 partial order）与 **(b) 反事实/不可行偏序压力测试**？
 > 3. **是否去掉/替换“直接拟合 JSD 评测指标”的后处理项**：为了彻底回应 A1mh W3/W4，是改为**不依赖训练集和评测指标的“单轨迹物理先验 + 同类别 Viterbi 精确精炼”**，还是把“训练集参考分布对齐”改为**所有 baseline 共享的后处理对比 + 引入非优化目标的新指标（如速度合理性、下游推荐效用 TSTR）**？
 > 4. **是否补齐时间-类别耦合与 Tokyo 实验**：本地已有 [Tokyo.pkl](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/data/Tokyo/Tokyo.pkl)，且时间-类别耦合可以在不重训骨干的情况下通过**时段-类别相容性能量**或**时间重排/筛选**实现。
@@ -225,11 +225,11 @@
   > **W1**: "Insufficient industrial attributes and lack of real-world implementation: As an Industry track submission, the entire paper uses only public academic datasets for simulation verification. It fails to provide engineering implementation cases in real business scenarios or explain how this framework empowers industrial settings. The actual contribution at the industrial level is not clearly demonstrated."
   > **Q (Part 1)**: "This paper was submitted to the WWW Industry track, which emphasizes practical industrial value. However, the entire paper conducts experiments based solely on public datasets and lacks real-world business scenarios. How do you plan to implement this PCDG framework in a real industrial setting? Have you conducted any small-scale business prototype validation?"
 - **这部分我的实际做法**：
-  - 原稿原本按 Research Track 撰写（见 [main.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/main.tex#L1) 与 [REGISTRATION.md](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/REGISTRATION.md#L77)），最终投到了 WWW Industry Track。
+  - 原稿原本按 Research Track 撰写（见 [main.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/main.tex#L1) 与 [REGISTRATION.md](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/REGISTRATION.md#L77)），提交时主题也选在 Research Track（`Web Mining, Multimedia and Multilingual Content Analysis`），但 OpenReview 表单中**误选了 `Industry Paper: Yes`**，导致审稿人将其按 Industry Track 标准评审。
   - 全文仅使用 Foursquare 公开学术数据集（Istanbul、New York），没有任何企业真实业务日志、线上部署或原型系统验证。
 - **可行的修改方案**：
-  1. **最直接有效的方案：下一站改投 Research Track**（如 KDD Research、SIGSPATIAL、CIKM、AAAI、ICDE/VLDB 或 TKDE），彻底避开“必须有真实企业线上部署与商业收益”的硬门槛。
-  2. **如果未来仍考虑应用/工业 Track**：必须补充一个可交互的轻量级 **What-if 仿真原型系统演示 + 端到端吞吐/显存/并发延迟压测**，最好结合真实地图 API/POI 营业时间约束做城市级仿真案例，但这需要较多工程投入，性价比不如转 Research Track。
+  1. **最直接有效的方案：下一站投纯 Research Track 且表单严格选 `Industry Paper: No`**（如 KDD Research、SIGSPATIAL、CIKM、AAAI、ICDE/VLDB 或 TKDE），彻底避开“必须有真实企业线上部署与商业收益”的硬门槛。
+  2. **如果未来仍考虑应用/工业 Track**：必须补充一个可交互的轻量级 **What-if 仿真原型系统演示 + 端到端吞吐/显存/并发延迟压测**，最好结合真实地图 API/POI 营业时间约束做城市级仿真案例，但这需要较多工程投入，性价比不如纯 Research Track。
 
 ---
 
