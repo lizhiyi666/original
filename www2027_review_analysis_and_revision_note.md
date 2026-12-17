@@ -19,7 +19,7 @@
 ### 0.2 五大核心病因
 
 1. **Track 错配**：稿件本质是 Research 风格（公开数据集 + 方法消融），投了 WWW Industry Track，导致 ZwKo 直接按工业落地标准打 3 分。
-2. **动机与评测割裂（最致命，A1mh + vrRM 共振）**：Intro 讲“稀疏偏序（用户只指定部分先后，其余灵活）”，实验却把真实测试轨迹中**所有**严格偏序对全部抽出作为输入（近乎全序、天然可行、且泄露了真实测试轨迹的类别顺序先验），既没测稀疏/反事实/不可行约束，又造成“加约束反而让群体 JSD 变好”的逻辑悖论。
+2. **动机与评测割裂（A1mh 与 vrRM ）**：Intro 讲“稀疏偏序（用户只指定部分先后，其余灵活）”，实验却把真实测试轨迹中**所有**严格偏序对全部抽出作为输入（近乎全序、天然可行、且泄露了真实测试轨迹的类别顺序先验），既没测稀疏/反事实/不可行约束，又造成“加约束反而让群体 JSD 变好”的逻辑悖论。
 3. **“直接优化评测指标”与对比不公平（A1mh W3/W4）**：PCDG 在采样与精炼阶段引入了训练集参考分布（`H_train`、高频 POI 池、`top-1000`、`DailyLoc`），且优化目标里的 4 个分布项与 6 个评测 JSD 指标几乎一一对应；而所有 baseline 都未用这些额外信息。
 4. **模型机制与效率短板（A1mh Q1/Q2/Q3 + ZwKo W2）**：时间分支完全冻结可能导致时段-类别错配；定长序列硬塞存在性能量可能挤掉自然重复访问；5,000 次 SGD 更新的描述有歧义，且缺少完整栈相对 JointGen 的端到端耗时测量；整体架构容易被看作“现有模块拼装”。
 5. **实验完整度与可视化不足（ZwKo W3 + BwqU W1–W4）**：缺下游效用闭环（如 TSTR 推荐、区域负载仿真）、缺第 3 个城市（本地已有 `data/Tokyo/Tokyo.pkl`）、缺真实样本 Case Study 与匿名代码仓。
@@ -73,10 +73,10 @@
   
   > "PCDG uses the reference distribution of the training set and popular POIs during sampling, while none of the other baselines utilize this additional information."
 - **这部分我的实际做法**：
-  - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L134-L173) 和 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L208-L237) 中，PCDG 在推理阶段使用了三处训练集统计信息：
+  - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L134-L173) 和 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex#L208-L237) 中，PCDG 使用了三处训练集统计信息：
     1. 投影阶段的距离直方图 $H_{\mathrm{train}}$（Eq. 6）与末端几何精炼的距离/半径直方图（Eq. 9），用于优化 `Distance` 与 `Radius`；
     2. 分布校正阶段的训练集 `top-1000` POI 频次与 `DailyLoc` 分布（Eq. 7），用于优化 `DailyLoc` 与 `G-RANK`；
-    3. 精炼候选池中显式塞入了 8 个训练集最高频同类别 POI（Stage e），用于优化 `G-RANK`。
+    3. 精炼候选池中加入了 8 个训练集最高频同类别 POI（Stage e），用于优化 `G-RANK`。
   - 而对比基线 `JointGen`、`PostSwap`、`EnergyGuide`、`PO-CFG` 均未使用任何训练集统计参考或高频 POI 候选池。
 - **可行的修改方案**：
   1. **控制变量公平对比（Fairness Alignment）**：
