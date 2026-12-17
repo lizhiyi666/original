@@ -235,17 +235,17 @@
 ### ZwKo - Weakness 2 `[P1]`
 
 - **评语原文**：
-  
   > "Incremental/Combinatorial Innovation: The overall approach involves reusing the Augmented Lagrangian projection concept on top of an existing frozen discrete diffusion backbone, adding a new energy function adapted for trajectory scenarios, and then layering on decoding and post-spatial refinement modules. This leans toward the combinatorial adaptation of existing technologies, with limited fundamental algorithmic innovation."
 - **这部分我的实际做法**：
-  - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex) 中，PCDG 确实以四段式流水线呈现：冻结 Marionette 骨干 → 借鉴 CDD 的 ALM 投影（配顺序/存在性能量）→ 共享 Gumbel 噪声类别一致解码 → 末端同类别几何精炼。
-  - 写作上偏向“逐个堆模块打补丁”，尤其是 Stage (d)→(e) 一次同时改了 3 个超参/候选池，显得工程拼凑感较强。
+  - 在 [method.tex](file:///d:/桌面/轨迹/轨迹/轨迹生成/实验/original/paper-www2027/sections/method.tex) 中，PCDG 确实按“冻结骨干 → CDD 式 ALM 投影 → 类别一致解码 → 末端几何精炼 → 分布校正”线性堆叠呈现；尤其是 Stage (d)→(e) 同时叠加了训练集高频 POI 池和多项 JSD 补丁，工程拼凑感较重。
 - **可行的修改方案**：
-  1. **提炼统一的数学框架，弱化“打补丁”观感**：
-     - 将整个方法重新抽象为一个**分层因子化约束采样问题（Hierarchical Factorized Constrained Sampling）**：利用 POI 轨迹的天然分层结构 $p(t, k, l) = p(t) \cdot p(k \mid t) \cdot p(l \mid k, t)$，提出 **“语义-空间解耦控制（Semantic-Spatial Decoupled Control）”** 原理：
-       1. 为什么传统单一扩散引导（如直接加能量或 CDD）在双段离散轨迹上会失效？（给出**理论/定理级分析**：(i) 省略退化命题——无存在性约束时顺序能量存在零能量平凡解；(ii) 语义-实例脱节——双段独立采样导致 token 级约束不传递到 catalog category；(iii) 空间流形畸变——强约束改变类别序列后，POI 选择若不感知新邻域会产生跨区跳跃）；
-       2. 把三个组件包装成针对这三个结构性障碍的**紧耦合统一求解器**，并给出数学性质保证（例如：同类别精炼的**约束不变性定理**、共享 Gumbel 噪声重采样的**条件精确采样性质 / Gumbel-Max 条件截断等价性**！——注：共享同一份 Gumbel 噪声做受限 $\arg\max_{v\in S_l}(\tilde{z}_{lv}+g_{lv})$ 在数学上**严格等价于**从条件截断分布 $p(v \mid v \in S_l)$ 采样，这个非常漂亮的理论性质目前论文里甚至没点出来！）。
-  2. **清理 Stage (d)→(e) 的混乱设计**：如 A1mh W3/W4 建议，去掉拼凑感最强的训练集高频池/JSD 分布校正补丁，让框架精炼为干净、优雅的三步闭环。
+  1. **用“去训练集 Viterbi 精确精炼”替换原 Stage (d)/(e) 补丁（实质算法升级，与 A1mh W3/W4 联动）**：
+     - 彻底移除训练集 `Distance KL`、`top-1000 / DailyLoc` JSD 和热门 POI 池，将末端优化升级为**同类别候选图上的单轨迹 Chain-MAP 精确求解（Viterbi 动态规划）**，使整个框架收敛为干净、无外挂统计的三步闭环：**偏序投影 → 类别一致解码 → 精确物理 Viterbi 精炼**。
+  2. **重构理论叙事：从“模块拼装”升维为“分层因子化约束采样（Hierarchical Factorized Constrained Sampling）”**：
+     - 依托轨迹的天然分层结构 $p(t, k, l) = p(t)\cdot p(k\mid t)\cdot p(l\mid k, t)$，先明确给出单一扩散引导（如直接套用 CDD）在双段离散轨迹上的**三个结构性失效命题**：(i) 无存在性约束导致省略退化；(ii) 类别 token 与 POI 目录类别脱节；(iii) 强改类别序列破坏时空可达性。
+     - 将三个组件统一表述为针对这三个障碍的**语义-空间解耦求解器**，并显式给出两条核心数学性质保证：
+       - **条件精确采样性**：共享同一份 Gumbel 噪声在同类别子集 $S_l$ 上重采样 $\arg\max_{v\in S_l}(\tilde{z}_{lv}+g_{lv})$，严格等价于从截断条件分布 $p(v \mid v \in S_l)$ 精确采样；
+       - **精确最优与约束不变性**：同类别 Viterbi 精炼在 $O(nK^2)$ 内求得单轨迹物理目标的全局最优解，且在数学上**严格保持 5 项偏序约束指标恒等不变（0 误差）**。
 
 ---
 
